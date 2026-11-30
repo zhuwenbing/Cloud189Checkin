@@ -17,26 +17,6 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     environment: user
-    env:
-      # 只映射脚本实际用到的变量，避免把全部 secrets 交给第三方 action
-      TY_ACCOUNTS: ${{ secrets.TY_ACCOUNTS }}
-      TY_USERNAME_1: ${{ secrets.TY_USERNAME_1 }}
-      TY_PASSWORD_1: ${{ secrets.TY_PASSWORD_1 }}
-      TY_USERNAME_2: ${{ secrets.TY_USERNAME_2 }}
-      TY_PASSWORD_2: ${{ secrets.TY_PASSWORD_2 }}
-      TY_USERNAME_3: ${{ secrets.TY_USERNAME_3 }}
-      TY_PASSWORD_3: ${{ secrets.TY_PASSWORD_3 }}
-      SENDKEY: ${{ secrets.SENDKEY }}
-      BARK_KEY: ${{ secrets.BARK_KEY }}
-      BARK_SERVER: ${{ secrets.BARK_SERVER }}
-      WX_PUSHER_APP_TOKEN: ${{ secrets.WX_PUSHER_APP_TOKEN }}
-      WX_PUSHER_UID: ${{ secrets.WX_PUSHER_UID }}
-      WECOM_BOT_KEY: ${{ secrets.WECOM_BOT_KEY }}
-      WECOM_BOT_TELPHONE: ${{ secrets.WECOM_BOT_TELPHONE }}
-      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      SHOWDOC_KEY: ${{ secrets.SHOWDOC_KEY }}
-      PUSH_PLUS_TOKEN: ${{ secrets.PUSH_PLUS_TOKEN }}
     steps:
       - name: 🔀 random delay 0-300 seconds
         run: sleep $((RANDOM % 301))
@@ -48,7 +28,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 18
-          cache: npm
+          cache: yarn
 
       - name: 👾 Check if Debug is true
         if: vars.debug == '1'
@@ -64,13 +44,33 @@ jobs:
           restore-keys: cloud189-token-
 
       - name: 📡 Init dependencies
-        run: npm install
+        run: yarn install --frozen-lockfile
 
       - name: 🚀 Run
+        env:
+          # 只把账号与推送配置暴露给真正执行签到的步骤
+          TY_ACCOUNTS: ${{ secrets.TY_ACCOUNTS }}
+          TY_USERNAME_1: ${{ secrets.TY_USERNAME_1 }}
+          TY_PASSWORD_1: ${{ secrets.TY_PASSWORD_1 }}
+          TY_USERNAME_2: ${{ secrets.TY_USERNAME_2 }}
+          TY_PASSWORD_2: ${{ secrets.TY_PASSWORD_2 }}
+          TY_USERNAME_3: ${{ secrets.TY_USERNAME_3 }}
+          TY_PASSWORD_3: ${{ secrets.TY_PASSWORD_3 }}
+          SENDKEY: ${{ secrets.SENDKEY }}
+          BARK_KEY: ${{ secrets.BARK_KEY }}
+          BARK_SERVER: ${{ secrets.BARK_SERVER }}
+          WX_PUSHER_APP_TOKEN: ${{ secrets.WX_PUSHER_APP_TOKEN }}
+          WX_PUSHER_UID: ${{ secrets.WX_PUSHER_UID }}
+          WECOM_BOT_KEY: ${{ secrets.WECOM_BOT_KEY }}
+          WECOM_BOT_TELPHONE: ${{ secrets.WECOM_BOT_TELPHONE }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SHOWDOC_KEY: ${{ secrets.SHOWDOC_KEY }}
+          PUSH_PLUS_TOKEN: ${{ secrets.PUSH_PLUS_TOKEN }}
         run: |
           # 失败最多重试 3 次，每次最长 30 分钟
           for i in 1 2 3; do
-            if timeout 30m npm start; then
+            if timeout 30m yarn start; then
               exit 0
             fi
             echo "第 ${i} 次执行失败，30 秒后重试"

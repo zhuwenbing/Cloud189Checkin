@@ -19,7 +19,7 @@ const pushServerChan = (title, desp) => {
     title,
     desp: desp.replaceAll("\n","\n\n"),
   };
-  superagent
+  return superagent
     .post(`https://sctapi.ftqq.com/${serverChan.sendKey}.send`)
     .type("form")
     .send(data)
@@ -44,7 +44,7 @@ const pushTelegramBot = (title, desp) => {
     chat_id: telegramBot.chatId,
     text: `${title}\n\n${desp}`,
   };
-  superagent
+  return superagent
     .post(`https://api.telegram.org/bot${telegramBot.botToken}/sendMessage`)
     .type("form")
     .send(data)
@@ -71,7 +71,7 @@ const pushWecomBot = (title, desp) => {
       mentioned_mobile_list: [wecomBot.telphone],
     },
   };
-  superagent
+  return superagent
     .post(
       `https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=${wecomBot.key}`
     )
@@ -99,7 +99,7 @@ const pushWxPusher = (title, desp) => {
     content: desp,
     uids: [wxpush.uid],
   };
-  superagent
+  return superagent
     .post("https://wxpusher.zjiecode.com/api/send/message")
     .send(data)
     .then((res) => {
@@ -126,8 +126,8 @@ const pushPlusPusher = (title, desp) => {
     content: desp,
   };
   // 发送请求
-  superagent
-    .post("http://www.pushplus.plus/send/")
+  return superagent
+    .post("https://www.pushplus.plus/send/")
     .send(data)
     .then((res) => {
       if (res.body?.code === 200) {
@@ -145,9 +145,10 @@ const pushBark = (title, desp) => {
   if (!bark.apiServer || !bark.sendKey) {
     return;
   }
-  const encodedUrl = `${bark.apiServer}/${bark.sendKey}/${encodeURIComponent(title)}/${encodeURIComponent(desp)}`;
-  superagent
-    .get(encodedUrl)
+  // 改用 POST，避免长文本塞进 URL 导致失败或泄漏到代理日志
+  return superagent
+    .post(`${bark.apiServer}/push`)
+    .send({ device_key: bark.sendKey, title, body: desp })
     .then((response) => {
       // 请求成功
       logger.info("Bark推送成功");
@@ -162,12 +163,22 @@ const pushShowDoc = (title, desp) => {
   if (!showDoc.sendKey) {
     return;
   }
-  const encodedUrl = encodeURI(`https://push.showdoc.com.cn/server/api/push/${showDoc.sendKey}`);
+  const encodedUrl = `https://push.showdoc.com.cn/server/api/push/${showDoc.sendKey}`;
   const data = {
     title: title,
     content: desp,
   };
-  superagent
+  // ShowDoc 只支持 GET，内容过长会超过 URL 限制，直接跳过并记录
+  if (
+    encodedUrl.length +
+      encodeURIComponent(title).length +
+      encodeURIComponent(desp).length >
+    1800
+  ) {
+    logger.warn("ShowDoc 内容过长，已跳过推送");
+    return;
+  }
+  return superagent
     .get(encodedUrl)
     .send(data)
     .then((response) => {
@@ -180,14 +191,16 @@ const pushShowDoc = (title, desp) => {
     });
 };
 
-const push = (title, desp) => {
-  pushServerChan(title, desp);
-  pushTelegramBot(title, desp);
-  pushWecomBot(title, desp);
-  pushWxPusher(title, desp);
-  pushPlusPusher(title, desp);
-  pushBark(title, desp);
-  pushShowDoc(title, desp);
+const push = async (title, desp) => {
+  await Promise.all([
+    pushServerChan(title, desp),
+    pushTelegramBot(title, desp),
+    pushWecomBot(title, desp),
+    pushWxPusher(title, desp),
+    pushPlusPusher(title, desp),
+    pushBark(title, desp),
+    pushShowDoc(title, desp),
+  ]);
 };
 
 module.exports = push;

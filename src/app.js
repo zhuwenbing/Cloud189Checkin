@@ -75,7 +75,15 @@ async function main() {
     userName,
     { cloudClient, userSizeInfo, logger },
   ] of userSizeInfoMap) {
-    const afterUserSizeInfo = await cloudClient.getUserSizeInfo();
+    const afterUserSizeInfo = await cloudClient
+      .getUserSizeInfo()
+      .catch((e) => {
+        logger.error(`汇总容量失败: ${e}`);
+        return null;
+      });
+    if (!afterUserSizeInfo) {
+      continue;
+    }
     logger.log(
       `个人容量：⬆️  ${(
         (afterUserSizeInfo.cloudCapacityInfo.totalSize -
@@ -112,7 +120,7 @@ async function main() {
     const logs = catLogs();
     const events = recording.replay();
     const content = events.map((e) => `${e.data.join("")}`).join("  \n");
-    push("天翼云盘自动签到任务", logs + content);
+    await push("天翼云盘自动签到任务", logs + content);
     recording.erase();
     cleanLogs();
   }
